@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String      @id @default(uuid())
+  email            String      @unique
+  passwordHash     String      @map("password_hash")
+  name             String?
+  language         String      @default("ru")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  resetToken       String?     @map("reset_token")
+  resetTokenExpiry DateTime?   @map("reset_token_expiry")
+  moodEntries      MoodEntry[]
+  reminders        Reminder[]
+  tags             Tag[]
+
+  @@map("users")
+}
+
+model MoodEntry {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  emotion   String
+  intensity Int
+  note      String?
+  photoUrl  String?   @map("photo_url")
+  entryDate DateTime  @map("entry_date") @db.Date
+  entryTime DateTime  @map("entry_time") @db.Time(6)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags      MoodTag[]
+
+  @@index([userId, entryDate])
+  @@map("mood_entries")
+}
+
+model Tag {
+  id          String    @id @default(uuid())
+  name        String
+  userId      String    @map("user_id")
+  moodEntries MoodTag[]
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+model MoodTag {
+  moodEntryId String    @map("mood_entry_id")
+  tagId       String    @map("tag_id")
+  moodEntry   MoodEntry @relation(fields: [moodEntryId], references: [id], onDelete: Cascade)
+  tag         Tag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([moodEntryId, tagId])
+  @@map("mood_tags")
+}
+
+model Reminder {
+  id       String   @id @default(uuid())
+  userId   String   @map("user_id")
+  time     DateTime @db.Time(6)
+  isActive Boolean  @default(true) @map("is_active")
+  days     String   @default("all")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reminders")
+}
